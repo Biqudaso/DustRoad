@@ -274,6 +274,9 @@ public class StreamingValley : MonoBehaviour
                     obj.layer=8;
                     var body=obj.AddComponent<BoxCollider>();
                     body.size=new Vector3(1.92f,1.22f,4.25f);body.center=Vector3.up*.61f;
+                    var salvage=obj.AddComponent<LootContainer>();
+                    salvage.kind=8;
+                    salvage.label="残车发动机舱";
                     wrecks.Add(p);
                 }
                 d-=delta.magnitude;

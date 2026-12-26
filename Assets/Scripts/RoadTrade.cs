@@ -71,6 +71,9 @@ public partial class RoadTrade : MonoBehaviour
     System.Collections.IEnumerator Start()
     {
         yield return null;
+        medic=GetComponent<RoadGame>().Model("Person",Relief.Ground(new Vector3(1198,0,6.5f))).transform;
+        mechanic=GetComponent<RoadGame>().Model("Person",Relief.Ground(new Vector3(172,0,-6.7f))).transform;
+        medic.rotation=Quaternion.Euler(0,180,0);
         if(restored) yield break;
         var g=GetComponent<RoadGame>();
         foreach(var wreck in GetComponent<StreamingValley>().Wrecks)
@@ -150,6 +153,7 @@ public partial class RoadTrade : MonoBehaviour
         Stow();
         heldSlot=slot;
         hand=item;
+        g.person.GetComponent<RoadMotion>().Reach(item.bounds.center);
         HoldAngle=0;
         goods.Remove(hand);
         hand.enabled = false;
@@ -300,6 +304,9 @@ public partial class RoadTrade : MonoBehaviour
     }
 
 
+    Transform medic, mechanic;
+    bool AtMechanic(RoadGame g)=>mechanic && !g.driving && !g.inside && Vector3.Distance(mechanic.position,g.person.position)<2.7f;
+    bool AtMedic(RoadGame g)=>medic && !g.driving && !g.inside && Vector3.Distance(medic.position,g.person.position)<2.7f;
     public bool BeaconOnline {get;private set;}
     public Vector3 Radio => Relief.Ground(new Vector3(314.9f,0,466.3f))+Vector3.up*1.1f;
     bool AtRadio(RoadGame g)=>!g.driving && !g.inside && Vector3.Distance(g.person.position+Vector3.up,Radio)<2 &&
@@ -308,19 +315,29 @@ public partial class RoadTrade : MonoBehaviour
     void Supply(RoadGame g)
     {
         if(!Carrying) {g.Notice("手持物资按 E 使用");return;}
-        if(hand.name==GoodsNames[3] && AtRadio(g) && !BeaconOnline)
+        if(AtMechanic(g) && (hand.name==GoodsNames[0] || hand.name==GoodsNames[1])){
+            int pay=hand.name==GoodsNames[0]?115:55;g.cash+=pay;g.Notice($"矿村机修工收购零件 · +{pay} 元");
+        }
+        else if(AtMedic(g) && (hand.name==GoodsNames[2] || hand.name==GoodsNames[5])){
+            int pay=hand.name==GoodsNames[2]?95:48;
+            g.cash+=pay;g.karma++;
+            g.Notice($"东村医护员收下补给 · +{pay} 元  +1 善意");
+        }
+        else if(hand.name==GoodsNames[3] && AtRadio(g) && !BeaconOnline)
         {
             ActivateBeacon();
             g.karma+=2;
             g.cash+=180;
             g.Notice("护林站已恢复通信 · 善意 +2   现金 +180");
         }
-        else if(hand.name==GoodsNames[0] && AtTrunk(g) && (g.Cond.engineHp<100 || g.armor<100))
+        else if(hand.name==GoodsNames[0] && (AtTrunk(g) || g.Cond.AtHood && g.Cond.HoodOpen) && (g.Cond.engineHp<100 || g.armor<100))
         {
             g.Cond.engineHp=Mathf.Min(100,g.Cond.engineHp+65);
             g.armor=Mathf.Min(100,g.armor+25);
             g.Notice("拆用引擎零件 · 动力与装甲已修复");
         }
+        else if(hand.name==GoodsNames[1] && g.Cond.NearbyWheel()>=0 && g.Cond.PatchWheel(g.Cond.NearbyWheel()))
+            g.Notice("已修复面前的轮胎");
         else if(hand.name==GoodsNames[1] && AtTrunk(g) && g.Cond.PatchWheel())
             g.Notice("拆用线束和胶套 · 已修复损耗最大的轮胎");
         else if(hand.name==GoodsNames[5] && g.hp<100)
@@ -383,6 +400,8 @@ public partial class RoadTrade : MonoBehaviour
         if(g.Refuel.Tick(interact,take,pump,Time.deltaTime))return;
         if(interact){
             if(!Carrying && AtPassengerStop(g))Passenger(g);
+            else if(!Carrying && g.Cond.NeedsRoadsideSpare()){g.Cond.FitSpare();return;}
+            else if(!Carrying && g.Cond.AtHood){g.Cond.ToggleHood();return;}
             else if(!Carrying && g.Cond.TryDoor())return;
             else if(g.GetComponent<Journey>().TryInteract())return;
             else if(Carrying)Supply(g);
@@ -412,10 +431,16 @@ public partial class RoadTrade : MonoBehaviour
             return door==0?"E 打开行车营地":door==1?"E 开关右侧滑门    走到货架旁可管理营地":"E 开关后卷门    走到货架旁可管理营地";
         }
         if(g.HoldingNozzle)return g.Refuel.Hint() ?? "F 收回油枪";
+        if(AtMechanic(g))return "矿村机修工 · 坏引擎 115 元，电子元件 55 元 · 手持零件按 E";
+        if(AtMedic(g))return "东村医护员 · 急救包 95 元，罐头 48 元 · 手持补给按 E 交付";
         if(AtRadio(g) && BeaconOnline) return "镜湖护林站 · 信标已上线";
         if(AtRadio(g) && !BeaconOnline) return "护林站电台 · 拿旧蓄电池按 E 接通电源    奖励 180 元和 2 善意";
         if(!Carrying && AtPassengerStop(g))
             return !sim.Parked?"请先刹停车辆再接送乘客":g.passenger=="waiting"?"E 接乘客上车":"E 送乘客下车";
+        if(!Carrying && g.Cond.NeedsRoadsideSpare())return "E 用随车备胎更换爆胎";
+        if(g.Cond.AtHood && !Carrying) return g.Cond.HoodOpen?"E 关闭检修盖":"E 打开发动机检修盖";
+        if(Carrying && g.Cond.AtHood && hand.name==GoodsNames[0]) return g.Cond.HoodOpen?"E 更换发动机零件":"先放下零件，按 E 打开检修盖";
+        if(Carrying && hand.name==GoodsNames[1] && g.Cond.NearbyWheel()>=0)return "E 修复面前的轮胎";
         int counter=Counter();
         if(counter>0)return counter==1?"E 浏览枪械店":counter==2?"E 浏览车辆改装店":"E 查看集市收购价";
         if(Carrying)

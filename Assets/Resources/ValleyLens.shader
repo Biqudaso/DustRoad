@@ -34,6 +34,13 @@ Shader "Hidden/ValleyLens"
        float z=depth(p);
        float3 c=max(0,tex2D(_MainTex,uv).rgb);
        float2 dx=abs(_MainTex_TexelSize.xy);
+       if(_WoundPulse.z>.01)
+       {
+          float2 offset=uv-.5;
+          float strain=smoothstep(.12,.51,length(offset))*_WoundPulse.z;
+          float2 delta=offset*dx*strain*12;
+          c=lerp(c,(tex2D(_MainTex,uv+delta).rgb+tex2D(_MainTex,uv-delta).rgb)*.5,strain*.72);
+       }
        if(_Quality>.5 && z<52)
        {
           float2 r=dx*clamp(64/(z+1),2,15);

@@ -23,6 +23,7 @@ public partial class RoadTrade
         new Stock(5,"泵动霰弹枪",120,"6 发容量  /  逐发装填 0.55 秒\n近距离散射，可同时击中多个目标。","Scatter")
     };
     static readonly Stock[] garage={
+        new Stock(1,"随车备胎",25,"补充一个备胎。停车后空手靠近爆胎按 E 更换。"),
         new Stock(4,"车身钢刺",45,"加装防撞钢刺，提升撞击伤害。可与两种炮塔叠装。"),
         new Stock(5,"喷火器",75,"近程自动炮塔。消耗油箱中的燃油，可和加特林同时运作。","RoofFlame"),
         new Stock(6,"加特林",90,"自动转向射击，优先拦截远处敌人。消耗公共备弹。","RoofGun"),
@@ -81,7 +82,8 @@ public partial class RoadTrade
         if(counterId==3)return Quote(out _)>0?null:Count>0?"请把车停在集市 12 米内":"暂无可售物资";
         var g=game;
         bool owned=counterId==1?s.key switch{2=>HasKnife,3=>HasGun,4=>g.hasRifle,5=>g.hasScatter,_=>false}
-            :s.key switch{4=>g.spikes,5=>g.hasFlame,6=>g.hasRotary,7=>g.tires,8=>g.engine,9=>g.suspension,_=>g.tank};
+            :s.key switch{1=>!g.Cond.spareUsed,4=>g.spikes,5=>g.hasFlame,6=>g.hasRotary,7=>g.tires,8=>g.engine,9=>g.suspension,_=>g.tank};
+        if(counterId==2 && s.key==1 && owned)return "已有随车备胎";
         if(owned)return counterId==1?"已拥有":"已安装";
         if(counterId==2&&(s.key==7||s.key==8)&&g.karma<2)return "需要善意 2";
         return g.cash<s.cost?"现金不足":null;
@@ -110,6 +112,7 @@ public partial class RoadTrade
                 }
             }else{
                 switch(key){
+                    case 1:g.Cond.spareUsed=false;break;
                     case 4:g.spikes=true;break;
                     case 5:g.hasFlame=true;break;
                     case 6:g.hasRotary=true;break;

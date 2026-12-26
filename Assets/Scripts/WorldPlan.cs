@@ -11,7 +11,7 @@ public static class WorldPlan
         {"卫星站",new Vector2(-225,-445)}
     };
     public static readonly Dictionary<string,Vector2> Sites=new Dictionary<string,Vector2>(Landmarks){
-        {"废弃医院",new Vector2(1,492)},{"军事哨所",new Vector2(367,-448)},{"山地实验室",new Vector2(830,527)},{"荒野超市",new Vector2(1390,-301)},
+        {"医院车库与屋顶病区",ValleySchool.Garage},{"南线隧道",new Vector2(652,-73)},{"山谷学校与校医室",ValleySchool.Site},{"废弃医院",new Vector2(1,492)},{"军事哨所",new Vector2(367,-448)},{"山地实验室",new Vector2(830,527)},{"荒野超市",new Vector2(1390,-301)},
         {"护林站",new Vector2(318,466)},{"镜湖",new Vector2(455,450)},{"雪松垭口",new Vector2(437,817)},{"西镇",new Vector2(-85,0)},{"矿村",new Vector2(170,0)},{"铁桥",new Vector2(465,0)},
         {"游乐场",new Vector2(980,0)},{"东村",new Vector2(1200,0)}
     };
@@ -117,6 +117,8 @@ public static class WorldPlan
         return p.x<230?"矿区":p.x<430?"森林":p.x<500?"铁桥":p.x<680?"沼泽":p.x<901?"沙漠":p.x<1110?"游乐场":"东郊";
     }
 }
+
+
 
 
 

@@ -314,12 +314,24 @@ public class DriverView : MonoBehaviour
             sleeve.localScale=new Vector3(1,1,Vector3.Distance(sleeve.position,elbow)/.36f);
         }
     }
+    float inspectBegan=-10f, dressingBegan=-10f;
+    public void ShowDressing(){dressingBegan=Time.time;}
     public void Show(bool eye)
     {
         game.view.cullingMask=eye ? ~(1<<15) : -1;
         float age=Time.time-sim.LastAttackTime;
-        foreach(var r in seatedBody)r.enabled=eye&&game.driving;
+        foreach(var r in seatedBody)r.enabled=eye;
         bool shoot=eye && !game.Carrying && !game.HoldingNozzle && game.Armed;
+        if(!shoot || game.paused || game.rounds.Reloading || game.rounds.aim>.01f || Input.GetMouseButton(0))inspectBegan=-10f;
+        else if(Input.GetKeyDown(KeyCode.I))inspectBegan=Time.time;
+        float inspect=Mathf.Pow(Mathf.Sin(Mathf.PI*Mathf.Clamp01((Time.time-inspectBegan)/1.45f)),2);
+        float dressingAge=Time.time-dressingBegan;
+        bool binding=eye && !game.driving && !game.Carrying && !game.HoldingNozzle && dressingAge<1.15f;
+        if(Input.GetMouseButton(0) || Input.GetMouseButton(1) || game.rounds.Reloading){binding=false;dressingBegan=-10f;}
+        if(binding)shoot=false;
+        float reach=eye && !game.driving && !game.HoldingNozzle ? stride.ReachWeight : 0f;
+        bool plant=eye && sim.Vaulting;
+        if(plant || reach>.01f)shoot=false;
         float gait=game.driving||game.inside||sim.Airborne||sim.Vaulting?0:stride.Gait;
         float phase=stride.Stride;
         float bounce=Mathf.Cos(phase*2)*gait;
@@ -353,6 +365,29 @@ public class DriverView : MonoBehaviour
             hand.gameObject.SetActive(eye && (!game.inside || shoot) && !game.Carrying);
             float side=i==0?-1:1;
             index[i].localRotation=Quaternion.Euler(0,i==1 && shoot?19-19*swing:0,0);
+            if(plant || (i==1 && reach>.01f)){
+                hand.gameObject.SetActive(true);
+                Vector3 goal=game.view.transform.InverseTransformPoint(stride.ReachPoint);
+                Vector3 target=plant?new Vector3(side*.27f,-.28f,.49f):new Vector3(Mathf.Clamp(goal.x,-.08f,.38f),Mathf.Clamp(goal.y,-.36f,.1f),Mathf.Clamp(goal.z,.36f,.64f));
+                float k=plant?Mathf.Sin(Mathf.PI*sim.VaultProgress):reach;
+                hand.localPosition=Vector3.Lerp(new Vector3(side*.21f,-.18f,.34f),target,k);
+                hand.localRotation=Quaternion.Euler(-22f-44f*k,-side*9,side*14*k);
+                sleeves[i].localRotation=Quaternion.identity;
+                sleeves[i].localScale=Vector3.one;
+                continue;
+            }
+            if(binding){
+                hand.gameObject.SetActive(true);
+                float wrapWeight=Mathf.SmoothStep(0,1,Mathf.Min(dressingAge*5,(1.15f-dressingAge)*5));
+                Vector3 wrist=new Vector3(-.055f,-.17f,.38f);
+                float wrap=dressingAge*Mathf.PI*5;
+                Vector3 target=i==0?wrist:wrist+new Vector3(.036f*Mathf.Cos(wrap),.042f*Mathf.Sin(wrap),-.056f);
+                hand.localPosition=Vector3.Lerp(new Vector3(side*.21f,-.20f,.34f),target,wrapWeight);
+                hand.localRotation=Quaternion.Euler(-18,side*-36*wrapWeight,(i==0?56:-25)*wrapWeight);
+                sleeves[i].localScale=Vector3.one;
+                sleeves[i].localRotation=Quaternion.Euler(-23,side*12,0);
+                continue;
+            }
             if(game.driving && (!shoot || i==0&&!SupportHand))continue;
             sleeves[i].localRotation=Quaternion.identity;
             sleeves[i].localScale=Vector3.one;
@@ -363,10 +398,12 @@ public class DriverView : MonoBehaviour
                 float zoom=game.rounds.aim;
                 float settle=dt<.32f?Mathf.Sin((dt-.12f)*24)*Mathf.Exp(-dt*9):0;
                 var pose=Quaternion.Euler(-2*(1-zoom)-impulse*11+settle*2+reload*19,-6*(1-zoom)+reload*24,-4*(1-zoom)-impulse*3-reload*42);
+                pose*=Quaternion.Euler(-12*inspect,-39*inspect,-31*inspect);
                 float aimY=selected==0?-.105f:selected==1?-.153f:-.129f;
                 var anchor=Vector3.Lerp(new Vector3(.141f,selected==0?-.166f:-.195f,.413f),new Vector3(.012f,aimY,.383f),zoom);
                 anchor+=new Vector3(.042f*reload,.0015f*Mathf.Sin(Time.time*2.7f)+impulse*.027f-.078f*reload,-impulse*.04f);
                 anchor+=new Vector3(.025f*Mathf.Sin(phase)*gait,.021f*bounce,-.035f*gait)*(1-zoom)*(1-reload);
+                anchor+=new Vector3(-.055f,.075f,-.03f)*inspect;
                 if(game.driving)anchor+=new Vector3(.068f,-.011f,-.097f)*(1-zoom);
                 var grip=selected==0?new Vector3(-.086f,-.018f,.023f):new Vector3(-.05f,-.014f,selected==1?.291f:.336f-Pump*.087f);
                 if(i==0){
@@ -421,7 +458,7 @@ public class DriverView : MonoBehaviour
             hand.localRotation=Quaternion.Euler(-19-17*pace,-side*11-thrust*16,side*8*gait);
         }
         pistol.gameObject.SetActive(shoot);
-        blade.gameObject.SetActive(cut);
+        blade.gameObject.SetActive(cut && !binding && !plant && reach<=.01f);
     }
     void OnDestroy()
     {

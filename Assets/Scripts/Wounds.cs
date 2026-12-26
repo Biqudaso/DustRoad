@@ -88,7 +88,7 @@ public sealed partial class CombatFX
     {
         float age=Time.time-woundedAt;
         float fade=Mathf.Clamp01(1-age/.78f);
-        Shader.SetGlobalVector(WoundPulse,new Vector4(fade*fade,impactSide,0,0));
+        Shader.SetGlobalVector(WoundPulse,new Vector4(fade*fade,impactSide,Mathf.Clamp01((40-g.hp)/36f)*(.76f+.24f*Mathf.Sin(Time.time*4.8f)),0));
         if(age>=.29f || g.driving || g.inside)return;
         float kick=Mathf.Sin(age*23)*Mathf.Exp(-age*11);
         g.view.transform.Rotate(-2.25f*kick,-impactSide*kick,1.6f*impactSide*kick,Space.Self);

@@ -27,6 +27,17 @@ public sealed class DayNight : MonoBehaviour
     readonly List<Light> headlamps = new List<Light>();
     float[] headBase;
 
+    public bool Illuminates(Vector3 point)
+    {
+        foreach(var lamp in headlamps){
+            if(!lamp || !lamp.isActiveAndEnabled || lamp.intensity<.05f)continue;
+            Vector3 ray=point-lamp.transform.position;
+            if(ray.sqrMagnitude>lamp.range*lamp.range)continue;
+            if(Vector3.Dot(ray.normalized,lamp.transform.forward)>Mathf.Cos(.5f*lamp.spotAngle*Mathf.Deg2Rad))return true;
+        }
+        return false;
+    }
+
     public string Clock => $"{(int)hour:00}:{(int)(Mathf.Repeat(hour, 1) * 60):00}";
     public string Phase
     {
@@ -162,7 +173,7 @@ public sealed class DayNight : MonoBehaviour
                 lampLight.renderMode=LightRenderMode.ForcePixel;
                 lampLight.shadows=i==0 || VisualSettings.Level>0?LightShadows.Soft:LightShadows.None;
                 lampLight.shadowNearPlane=.1f;
-                lampLight.intensity = headBase[i] * (HighBeam?2.35f:Mathf.Lerp(1f, 2.3f, Night));
+                lampLight.intensity = headBase[i] * (game.Cond ? game.Cond.HeadlightFactor(side) : 1f) * (HighBeam?2.35f:Mathf.Lerp(1f, 2.3f, Night));
                 lampLight.range = HighBeam?78:Mathf.Lerp(18f, 36f, Night);
                 lampLight.spotAngle=HighBeam?38:54;
                 lampLight.transform.localRotation=Quaternion.Euler(HighBeam?2.9f:7.5f,side*(HighBeam?1:4),0);

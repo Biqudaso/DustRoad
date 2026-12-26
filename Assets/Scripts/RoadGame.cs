@@ -176,7 +176,7 @@ public class RoadGame : MonoBehaviour
             float loss=Mathf.Min(rounds.bleeding,Time.deltaTime);
             rounds.bleeding-=loss;if(hp>1)hp=Mathf.Max(1,hp-loss*.48f);
             if(Input.GetKeyDown(KeyCode.B) && !driving){
-                if(rounds.dressings>0){rounds.dressings--;rounds.bleeding=0;Sound.Play(Ambience.Sfx.Click,.38f,.82f);Notice("已止血 · 剩余绷带 "+rounds.dressings);}
+                if(rounds.dressings>0){rounds.dressings--;rounds.bleeding=0;hands.ShowDressing();Sound.Play(Ambience.Sfx.Click,.38f,.82f);Notice("已止血 · 剩余绷带 "+rounds.dressings);}
                 else Notice("绷带用尽 · 使用急救包");
             }
         }
@@ -208,7 +208,7 @@ public class RoadGame : MonoBehaviour
         if (eye)
         {
             var point=driving ? car.TransformPoint(-.58f,2.28f,2.38f) : person.position+Vector3.up*(crouching?1.08f:1.63f);
-            view.fieldOfView=Mathf.Lerp(driving?80:76,weapon=="步枪"?49:56,rounds.aim);
+            view.fieldOfView=Mathf.Lerp(driving?80:76,weapon=="步枪"?(GetComponent<MobileBase>().HasOptic?34:49):56,rounds.aim);
             view.transform.SetPositionAndRotation(point,Quaternion.Euler(pitch+grade,yaw,0));
             wasDriving=driving;
             followOffset=Vector3.zero;

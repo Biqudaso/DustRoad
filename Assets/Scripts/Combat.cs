@@ -534,7 +534,7 @@ public sealed partial class Combat
         if (inCar)
         {
             g.armor = Mathf.Max(0, g.armor - dmg);
-            if (g.Cond) g.Cond.Chew(0);
+            if (g.Cond) g.Cond.StrikePanel(e.pos,dmg,e.breed==Breed.Crawler || e.breed==Breed.Bear);
         }
         else
         {
@@ -685,7 +685,7 @@ public sealed partial class Combat
             {
                 e.nextChew = Time.time + 1.05f;
                 g.armor = Mathf.Max(0, g.armor - 4);
-                if (g.Cond) g.Cond.Chew(0, Random.value < .3f);
+                if (g.Cond) g.Cond.StrikePanel(e.body.position,8,false);
                 Voice(e,1);
             }
             float lateralG = Mathf.Abs(sim.Speed * sim.YawRate * Mathf.Deg2Rad) + Mathf.Abs(sim.Lateral) * 2.4f + (sim.Drifting ? 5f : 0f);
@@ -828,7 +828,7 @@ public sealed partial class Combat
                     g.Notice(driving ? "地穴蠕虫破土而出！驶上岩石地带或停车" : "地穴蠕虫扑了出来！");
                     if (Flat(e.pos,player)<3.6f && collision.ClearPath(e.pos,player))
                     {
-                        if (driving) { g.armor = Mathf.Max(0, g.armor - 11); if (g.Cond) g.Cond.Chew(0, true); }
+                        if (driving) { g.armor = Mathf.Max(0, g.armor - 11); if (g.Cond) g.Cond.StrikePanel(e.pos,14,true); }
                         else g.Injure(16,e.pos);
                     }
                 }
@@ -890,7 +890,7 @@ public sealed partial class Combat
                     float side = Vector3.Dot(g.car.position - e.pos, g.car.right) >= 0 ? 1f : -1f;
                     float speedBefore = sim.Speed;
                     g.armor = Mathf.Max(0, g.armor - (g.spikes ? 15 : 22));
-                    if (g.Cond) g.Cond.Chew(0, Random.value < .35f);
+                    if (g.Cond) g.Cond.StrikePanel(e.pos,22,false);
                     sim.Knock(-Mathf.Abs(speedBefore) * .35f - 4f, side * 6f);
                     Burst(g.car.position + g.car.up * 1.3f + g.car.right * side * 1.3f, Vector3.up, 10, false);
                     Ambience.Instance?.Play(Ambience.Sfx.Crash, 1f, .7f);

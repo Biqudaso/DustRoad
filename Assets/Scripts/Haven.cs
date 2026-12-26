@@ -58,6 +58,12 @@ public class Haven:MonoBehaviour
         Place("trashbag",x+.42f,z-.27f,132,.77f);
     }
     void Start(){
+        Vector2 school = ValleySchool.Site;
+        for (int i = 0; i < 7; i++)
+            Place("fern_02", school.x + 6.1f + i * .68f, school.y + 4.5f - (i % 3) * .81f,
+                  i * 71, .8f + (i % 3) * .22f, 0, false);
+        Place("dead_tree_trunk", school.x + 14.8f, school.y + 4.4f, 26, .9f);
+        Waste(school.x - 9.7f, school.y + 6.4f);
         foreach(var t in FindObjectsByType<Transform>()){
             if(t.name!="Enterable 旧民居"||WorldPlan.IsSand(t.position))continue;
             for(int j=0;j<7;j++){
@@ -112,3 +118,4 @@ public class Haven:MonoBehaviour
     }
     void OnDestroy(){foreach(var m in mats.Values)Destroy(m);}
 }
+

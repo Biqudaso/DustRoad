@@ -8,6 +8,9 @@ public sealed class MobileBase : MonoBehaviour
     {
         public bool bench, fridge, cot, lamp;
         public int meals;
+        public float hunger, thirst, fatigue, infection;
+        public int water = 3;
+        public bool optic;
         public float charge=65;
     }
     State state=new State();
@@ -18,6 +21,8 @@ public sealed class MobileBase : MonoBehaviour
     Light lamp;
     readonly Dictionary<string,Material> palette=new Dictionary<string,Material>();
     bool open;
+    float nextNeedsNotice;
+    public bool HasOptic=>state.optic;
     public bool IsOpen=>open;
     public void TogglePanel()=>open=!open;
     string status="在西镇安装设备，开车为电池充电";
@@ -145,13 +150,13 @@ public sealed class MobileBase : MonoBehaviour
                 if(!Town && (!string.IsNullOrEmpty(drive.Threat) || game.armor<50 || Weather.Current!="晴"))
                     return "野营需晴天、装甲至少 50 且附近无威胁";
                 if(state.meals<1 || state.charge<20)return "过夜需要 1 餐和 20 电量";
-                state.meals--;state.charge-=20;
+                state.meals--;state.charge-=20;state.fatigue=0;state.hunger=Mathf.Max(0,state.hunger-40);
                 game.Sky.AddHours(Mathf.Repeat(31-game.Sky.hour,24));
                 game.hp=Mathf.Min(100,game.hp+35);
                 return "休息至次日早上 07:00";
             case 4:
-                if(state.meals==0 || game.hp>=100)return "无存餐或生命已满";
-                state.meals--;game.hp=Mathf.Min(100,game.hp+20);
+                if(state.meals==0 || (game.hp>=100 && state.hunger<1))return "无存餐或生命已满";
+                state.hunger=Mathf.Max(0,state.hunger-70);state.meals--;game.hp=Mathf.Min(100,game.hp+20);
                 return "已进食，恢复生命";
             case 5:
                 if(state.charge<1 && !state.lamp)return "电量不足";
@@ -166,14 +171,47 @@ public sealed class MobileBase : MonoBehaviour
     void Update()
     {
         if(!game || Time.timeScale==0 || game.paused || game.hp<=0)return;
+        float dt=Time.deltaTime;
+        state.hunger=Mathf.Min(100,state.hunger+dt*.043f);
+        state.thirst=Mathf.Min(100,state.thirst+dt*.075f);
+        state.fatigue=Mathf.Min(100,state.fatigue+dt*(game.driving?.023f:.042f));
+        if(game.rounds.bleeding>0)state.infection=Mathf.Min(100,state.infection+dt*.55f);
+        if(state.thirst>=95 || state.hunger>=95 || state.infection>=55 || state.fatigue>=95)
+            game.hp=Mathf.Max(1,game.hp-dt*.06f);
+        if(Time.time>nextNeedsNotice && (state.thirst>75 || state.hunger>75 || state.fatigue>75 || state.infection>40)){
+            string need=state.infection>40?"感染加重，请回镇消毒":state.thirst>75?"口渴，请回车厢饮水":state.hunger>75?"饥饿，请回车厢进食":"疲劳，请停车休息";
+            if(string.IsNullOrEmpty(game.message))game.Notice(need);
+            nextNeedsNotice=Time.time+45;
+        }
         float gain=game.driving?Mathf.Min(1,Mathf.Abs(drive.Speed)*.08f):0;
         state.charge=Mathf.Clamp(state.charge+Time.deltaTime*(gain-(state.lamp ? .14f : 0)),0,100);
         if(state.charge<=0){state.lamp=false;lamp.enabled=false;}
         if(!game.inside){open=false;return;}
 
         if(!open)return;
+        if(Input.GetKeyDown(KeyCode.Alpha0)){
+            if(state.bench && !state.optic && trade.ConsumeCargo(1)){state.optic=true;status="已组装步枪瞄具";}
+            else status=state.optic?"瞄具已装配":"需要维修台及货架上的电子元件";
+            return;
+        }
+        if(Input.GetKeyDown(KeyCode.Alpha7) && !Town && Mathf.Abs(game.car.position.x-1200)<48 && Mathf.Abs(game.car.position.z)<45){
+            if(trade.ConsumeCargo(2)){game.cash+=95;game.karma++;status="东村诊所收到急救包，获得 95 元及 1 善意";}
+            else status="诊所急需急救包，请先将它装上货架";
+            return;
+        }
+        if(Input.GetKeyDown(KeyCode.Alpha8)){
+            if(Town)state.water=4;
+            if(state.water>0){state.water--;state.thirst=0;status="已饮水";}
+            else status="水壶已空，进镇补水";
+            return;
+        }
+        if(Input.GetKeyDown(KeyCode.Alpha9)){
+            if(Town && game.cash>=20 && state.infection>0){game.cash-=20;state.infection=0;status="已在镇内消毒";}
+            else status="消毒需在镇内，有感染且持有 20 元";
+            return;
+        }
         if(Town && game.Sky.IsNight && Input.GetKeyDown(KeyCode.Alpha7)){
-            game.Sky.AddHours(Mathf.Repeat(31-game.Sky.hour,24));status="在西镇休息至 07:00";return;
+            game.Sky.AddHours(Mathf.Repeat(31-game.Sky.hour,24));state.fatigue=0;status="在西镇休息至 07:00";return;
         }
         for(int i=1;i<=6;i++)if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha0+i))){
             status=Act(i);Sync();break;
@@ -192,7 +230,7 @@ public sealed class MobileBase : MonoBehaviour
         }
         Color amber=new Color(1,.79f,.42f);
         GUI.color=new Color(.039f,.083f,.1f,.97f);
-        GUI.DrawTexture(new Rect(-300,-181,600,362),Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(-300,-181,600,470),Texture2D.whiteTexture);
         GUI.color=Color.white;
         Row(0,$"行车营地     电量 {state.charge:0}%     存餐 {state.meals}/6     E 收起",amber);
         Row(1,state.bench?"1    检修发动机、装甲和一条轮胎    −15 电":"1    安装维修台    180 元",Color.white);
@@ -203,6 +241,9 @@ public sealed class MobileBase : MonoBehaviour
         Row(6,"6    启动发电机    −4 升燃油    +35 电",Color.white);
         Row(7,status,amber);
         Row(8,Town && game.Sky.IsNight?"7    西镇安全区免费休息至 07:00":"面板开启期间时间继续流逝",new Color(.54f,.81f,.74f));
+        Row(9,$"饥饿 {state.hunger:0}   口渴 {state.thirst:0}   疲劳 {state.fatigue:0}   感染 {state.infection:0}",Color.white);
+        Row(10,$"8   饮水（余 {state.water}）/ 镇内补水     9   镇内消毒 20 元",Color.white);
+        Row(11,"0   组装步枪瞄具     7   东村诊所交付急救包",Color.white);
         GUI.matrix=prior;
     }
     void OnDestroy()

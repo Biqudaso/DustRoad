@@ -7,6 +7,7 @@ public sealed class TripSave:MonoBehaviour
 {
     [System.Serializable] class Snapshot
     {
+        public bool spareUsed;
         public int version,cash,karma,ammo;
         public Loadout rounds;
         public Vector3 car,person;
@@ -43,6 +44,7 @@ public sealed class TripSave:MonoBehaviour
         g.hp=s.hp;g.armor=s.armor;g.fuel=s.fuel;g.ammo=s.ammo;g.rounds=s.rounds??new Loadout();g.cash=s.cash;g.karma=s.karma;
         g.passenger=s.passenger;g.hasFlame=s.flame || s.mount=="喷火器";g.hasRotary=s.rotary || s.mount=="加特林";g.weapon=s.weapon;g.Sky.hour=s.hour;
         g.tank=s.tank;g.tires=s.wheels;g.suspension=s.suspension;g.engine=s.engine;g.spikes=s.spikes;
+        g.Cond.spareUsed=s.spareUsed;
         g.Cond.engineHp=s.engineHp;
         for(int i=0;i<4;i++){g.Cond.tireHp[i]=s.tires[i];g.Cond.burst[i]=s.tires[i]<=0;}
         trade.RestoreEquipment(s.knifeOwned,s.gunOwned);
@@ -61,7 +63,7 @@ public sealed class TripSave:MonoBehaviour
     {
         if(g.hp<=0 || sim.Vaulting || sim.Airborne || sim.RolledOver || g.HoldingNozzle)
         {if(!auto)g.Notice("请先还枪或等待落地再保存");return false;}
-        var s=new Snapshot{version=1,car=g.car.position,rotation=g.car.rotation,person=g.person.position,
+        var s=new Snapshot{spareUsed=g.Cond.spareUsed,version=1,car=g.car.position,rotation=g.car.rotation,person=g.person.position,
             driving=g.driving,inside=g.inside,first=g.firstPerson,yaw=g.Heading.eulerAngles.y,hp=g.hp,
             armor=g.armor,fuel=g.fuel,ammo=g.ammo,rounds=g.rounds,cash=g.cash,karma=g.karma,passenger=g.passenger,
             scatter=g.hasScatter,rifle=g.hasRifle,flame=g.hasFlame,rotary=g.hasRotary,weapon=g.weapon,hour=g.Sky.hour,tank=g.tank,wheels=g.tires,suspension=g.suspension,

@@ -67,6 +67,7 @@ public sealed class Scavenging : MonoBehaviour
     static int[] Roll(LootContainer c)
     {
         var rng = new System.Random(Mathf.RoundToInt(c.transform.position.x * 73f) * 397 ^ Mathf.RoundToInt(c.transform.position.z * 91f) * 7919 ^ (c.kind + 3) * 104729);
+        if(c.kind==8)return new[]{rng.Next(3)==0?0:1};
         var table = Tables[Mathf.Clamp(c.kind, 0, Tables.Length - 1)];
         int count = c.kind == 6 || c.kind == 5 ? rng.Next(1, 4) : rng.Next(0, 3);
         if (c.kind == 3 && count == 0) count = 1;
@@ -110,7 +111,10 @@ public sealed class Scavenging : MonoBehaviour
     {
         var c = Focus;
         if (c == null || c.searched || g.Carrying || g.driving || g.inside || g.HoldingNozzle) return false;
-        if (pressed) Open(c);
+        if (pressed){
+            g.person.GetComponent<RoadMotion>().Reach(c.lid?c.lid.position:c.transform.position+Vector3.up*.8f);
+            Open(c);
+        }
         return true;
     }
 

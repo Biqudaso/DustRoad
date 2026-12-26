@@ -13,12 +13,13 @@ public static class UpperRooms
     }
     public static bool InWing(Vector3 p)=>Local(p,out _,out _);
     public static Vector3 Step(Vector3 from,Vector3 bounded){
-        if(!InWing(bounded))return bounded;
+        if(!InWing(bounded) && !ValleySchool.GarageFloor(bounded,out _))return bounded;
         bounded.y=from.y;
         var dest=Floor(bounded);
         return Mathf.Abs(from.y-dest.y)>.42f?from:dest;
     }
     public static Vector3 Floor(Vector3 p){
+        if(ValleySchool.GarageFloor(p,out var deck))return deck;
         var g=Relief.Ground(p);
         if(!Local(p,out float x,out float z))return g;
         if(x>2.85f && z>=-2.8f && z<=2.50f)
@@ -173,7 +174,10 @@ public static class UpperRooms
             label.anchor=TextAnchor.MiddleCenter;label.characterSize=.074f;label.fontSize=64;
             label.text=s>0?"HOTEL  /  02":"PLAZA  /  02";
         }
+        ValleySchool.Build(art);
         Physics.SyncTransforms();
         Debug.Log("Two wings built. Opaque finishes "+repaired);
     }
 }
+
+

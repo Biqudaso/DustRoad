@@ -58,6 +58,8 @@ public sealed partial class PatrolDetail:MonoBehaviour
         UpperRooms.Build(this);
         foreach(var t in g.person.GetComponentsInChildren<Transform>(true))if(t.name=="Spine"){
             var vest=Kit("Harness",g.person,Vector3.up*1.02f);
+            var pouch=Instantiate(Resources.Load<GameObject>("DressingPouch"),g.person,false);
+            pouch.transform.localPosition=new Vector3(.17f,1.02f,-.10f);pouch.transform.SetParent(t,true);
             vest.SetParent(t,true);break;
         }
         foreach(var t in g.person.GetComponentsInChildren<Transform>(true))if(t.name=="Head"){

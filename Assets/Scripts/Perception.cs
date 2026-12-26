@@ -137,11 +137,19 @@ public sealed partial class Combat
         bool sees=!blind && clear && d<vision && (d<1.65f || Vector3.Dot(e.body.forward,dir)>.39f);
         float noise=driver.NoiseLevel*(blind?1.4f:1f)*(clear?1:.28f);
         bool hears=d<noise && noise>.5f;
+        // A lit vehicle can draw attention even after its driver steps away.
+        if(!blind && !sees && !hears && night && Time.time>=e.sampleAt &&
+           g.Sky.Illuminates(head) && !Physics.Linecast(head,g.car.position+Vector3.up*1.5f,(1<<8)|(1<<14))){
+            e.memory=g.car.position;
+            e.searchEnd=Time.time+4;
+            e.sampleAt=Time.time+1.1f;
+        }
         if(!clear && Mathf.Abs(e.pos.y-p.y)>2.15f && (UpperRooms.InWing(p)||UpperRooms.InWing(e.pos)))hears=false;
         // A brief sighting builds suspicion. Sound records the source, never a tracking lock.
         e.notice=Mathf.MoveTowards(e.notice,sees?1:0,dt*(sees?(vehicle?4:g.crouching?1.25f:2.7f):1.6f));
         sees &= e.notice>=.99f || d<3 || e.lastSaw>Time.time;
         if(sees)e.lastSaw=Time.time+1.35f;
+        if(e.den<=-500 && e.pose && (sees || hears || e.searchEnd>Time.time))e.pose.dormant=false;
         if(sees || (hears && Time.time>=e.sampleAt) || d<1.16f && clear)
         {
             if(!sees)e.sampleAt=Time.time+Random.Range(.65f,1.05f);
@@ -186,6 +194,22 @@ public sealed partial class Combat
             if(range<best&&collision.ClearPath(e.pos,other.pos)){best=range;nearest=other;}
         }
         if(nearest==null){e.feeding=0;return false;}
+        if(best<4f){
+            foreach(var rival in enemies){
+                if(rival==e || rival.died>=0 || rival.feeding<=0 || Flat(rival.pos,nearest.pos)>1.3f)continue;
+                // The feeding animal holds the carcass. Smaller scavengers give it space.
+                if(rival.maxHealth>=e.maxHealth){
+                    e.feeding=0;
+                    FaceMove(e,e.pos-rival.pos,1.25f,dt,.6f,100);
+                    return true;
+                }
+                rival.feeding=0;
+                rival.stunUntil=Time.time+.7f;
+                rival.impulse=(rival.pos-e.pos).normalized*2.4f;
+                Voice(e,1);
+                break;
+            }
+        }
         if(best>1.22f){
             e.feeding=0;
             FaceMove(e,nearest.pos-e.pos,1.55f,dt,.85f,105);
@@ -198,6 +222,11 @@ public sealed partial class Combat
     void Patrol(Enemy e,float dt,float d)
     {
         if(e.den<=-500){
+            // Daytime roosting ends as soon as perception registers a disturbance.
+            bool roost=!g.Sky.IsNight && e.notice<.02f && Time.time>e.searchEnd+9 &&
+                Mathf.Sin(Time.time*.072f+e.den)>-.25f;
+            if(e.pose)e.pose.dormant=roost;
+            if(roost)return;
             if(Time.time>=e.nextWander){
                 e.nextWander=Time.time+Random.Range(3f,7f);
                 e.patrol=e.home+new Vector3(Random.Range(-.48f,.48f),0,Random.Range(-.85f,.85f));

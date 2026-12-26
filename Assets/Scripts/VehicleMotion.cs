@@ -102,6 +102,9 @@ public sealed class VehicleMotion : MonoBehaviour
             float ground = 0;
             if (!tipped && Physics.Raycast(point + Vector3.up, Vector3.down, out var hit, 2.2f, 1 << 14))
                 ground = Mathf.Clamp(1.52f - hit.distance, -.22f, .22f);
+            float roughness=(1f-sim.Grip)*.17f;
+            float ripple=Mathf.PerlinNoise(point.x*.91f,point.z*.85f)-.5f;
+            ground+=roughness*ripple*Mathf.Clamp01(Mathf.Abs(sim.Speed)*.38f);
             float turn = wheel.center.z > 0 ? DriveSim.RoadWheelAngle(sim.Speed,sim.Steering) : 0;
             if (wheel.burst) ground -= .15f;
             if (tipped) continue;

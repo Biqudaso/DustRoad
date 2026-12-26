@@ -30,6 +30,8 @@ public sealed class VehicleCondition : MonoBehaviour
         if(occupied) game.Notice("请先离开门槛");
         else
         {
+            var contact=rear?new Vector3(.12f,1.35f,-3.90f):new Vector3(1.43f,2.04f,.20f);
+            game.person.GetComponent<RoadMotion>().Reach(motion.BodyFrame.TransformPoint(contact));
             if(rear)rearRequest=!rearRequest;
             else sideRequest=!sideRequest;
             Ambience.Instance?.Play(Ambience.Sfx.Door,.42f,rear?.8f:1.08f);
@@ -37,8 +39,61 @@ public sealed class VehicleCondition : MonoBehaviour
         }
         return true;
     }
-    Material lamps;
-    public void SetBeams(bool on,bool high) { if(lamps) lamps.SetFloat("_Light",on?(high?4f:2.2f):0); }
+    readonly Material[] lenses = new Material[2], blinkers = new Material[2];
+    int turnSide;
+    float blinkAge, signalHold;
+    public float HeadlightFactor(float side)
+    {
+        float cutoff = side < 0 ? 21f : 7f;
+        return Mathf.InverseLerp(cutoff, cutoff + 24f, engineHp);
+    }
+    void UpdateSignals(float dt)
+    {
+        int demand = game.driving && Mathf.Abs(sim.Steering) > .48f ? (sim.Steering < 0 ? -1 : 1) : 0;
+        if (demand != 0){
+            if (turnSide != demand) blinkAge = 0;
+            turnSide = demand;
+            signalHold = .65f;
+        } else if ((signalHold -= dt) <= 0 || !game.driving) turnSide = 0;
+        blinkAge += dt;
+        for(int i=0;i<2;i++)
+            blinkers[i].SetFloat("_Light", turnSide == i*2-1 && blinkAge % .76f < .38f ? 4f : 0f);
+    }
+    public void SetBeams(bool on,bool high) { for(int i=0;i<2;i++) if(lenses[i]) lenses[i].SetFloat("_Light",on?(high?4f:2.2f)*HeadlightFactor(i*2-1):0); }
+    Transform serviceHinge,driverBelt,riderBelt,speedNeedle,fuelNeedle;
+    readonly Transform[] bumperEnds=new Transform[2];
+    float hatchAngle;
+    public bool AtHood {
+        get {
+            if(game.driving || game.inside || !sim.Parked) return false;
+            var p=transform.InverseTransformPoint(game.person.position);
+            return Mathf.Abs(p.x)<1.25f && p.z>3.25f && p.z<5.65f;
+        }
+    }
+    public bool spareUsed;
+    public bool NeedsRoadsideSpare(){
+        int wheel=NearbyWheel();
+        return wheel>=0 && burst[wheel] && !spareUsed;
+    }
+    public void FitSpare(){
+        if(!NeedsRoadsideSpare())return;
+        PatchWheel(NearbyWheel());
+        spareUsed=true;
+        game.Notice("已更换备用轮胎 · 可前往改装店补充备胎");
+        Ambience.Instance?.Play(Ambience.Sfx.Door,.28f,.72f);
+    }
+    public int NearbyWheel(){
+        if(game.driving || game.inside || !sim.Parked) return -1;
+        var p=transform.InverseTransformPoint(game.person.position);
+        if(Mathf.Abs(p.x)<.85f || Mathf.Abs(p.x)>2.8f || Mathf.Abs(Mathf.Abs(p.z)-2.47f)>1.03f) return -1;
+        return (p.x<0?0:1)+(p.z<0?2:0);
+    }
+    public void ToggleHood(){
+        game.person.GetComponent<RoadMotion>().Reach(motion.BodyFrame.TransformPoint(0,1.45f,3.92f));
+        HoodOpen=!HoodOpen;
+        game.Notice(HoodOpen?"检修盖已打开 · 拿损坏引擎按 E 更换零件":"检修盖已合上");
+        Ambience.Instance?.Play(Ambience.Sfx.Door,.3f,1.18f);
+    }
     public bool HoodOpen { get; private set; }
     public bool Braking { get; private set; }
     public bool Reversing { get; private set; }
@@ -218,9 +273,14 @@ public sealed class VehicleCondition : MonoBehaviour
     {
         var parts = new GameObject("Truck fittings").transform;
         parts.SetParent(motion.BodyFrame,false);
-        lamps=Coach("fff3c5",.25f,.86f,0);
+
         foreach(int sign in new[]{-1,1})
         {
+            int i = sign<0 ? 0 : 1;
+            var lamps=lenses[i]=Coach("fff3c5",.25f,.86f,0);
+            var amber=blinkers[i]=Coach("db8534",.18f,.68f,0);
+            Part("Front indicator",parts,new Vector3(sign*1.08f,1.46f,3.878f),new Vector3(.09f,.079f,.037f),amber);
+            Part("Rear indicator",parts,new Vector3(sign*1.097f,.98f,-3.91f),new Vector3(.113f,.08f,.028f),amber);
             var lens=Part("Projector lens",parts,new Vector3(sign*.936f,1.46f,3.864f),new Vector3(.149f,.149f,.036f),lamps);
             var round=GameObject.CreatePrimitive(PrimitiveType.Sphere);
             lens.GetComponent<MeshFilter>().sharedMesh=round.GetComponent<MeshFilter>().sharedMesh;
@@ -243,6 +303,8 @@ public sealed class VehicleCondition : MonoBehaviour
         RollShutter();
         var winch=Instantiate(Resources.Load<GameObject>("Recovery"),parts,false);
         winch.transform.localRotation=Quaternion.Euler(0,180,0);
+        var drum=Instantiate(Resources.Load<GameObject>("RecoveryDrum"),parts,false);
+        drum.transform.localPosition=new Vector3(0,.83f,4.04f);
         var zinc=Coach("a8a999",.91f,.51f,.12f);
         var signal=Coach("e39732",.48f,.59f,.64f);
         foreach(var r in winch.GetComponentsInChildren<MeshRenderer>())
@@ -254,6 +316,38 @@ public sealed class VehicleCondition : MonoBehaviour
         }
         Part("Tailpipe", parts, new Vector3(-.92f, .47f, -4.03f), new Vector3(.12f, .12f, .14f), trimMat);
 
+        serviceHinge=new GameObject("Engine access hinge").transform;
+        serviceHinge.SetParent(parts,false);
+        serviceHinge.localPosition=new Vector3(0,1.73f,3.904f);
+        Part("Service grille",serviceHinge,new Vector3(0,-.239f,.018f),new Vector3(1.40f,.47f,.053f),trimMat);
+        for(int i=0;i<5;i++) Part("Grille louvre",serviceHinge,new Vector3(0,-.073f-i*.074f,.05f),new Vector3(1.32f,.026f,.025f),alloy);
+        for(int i=0;i<2;i++){
+            int side=i*2-1;
+            bumperEnds[i]=Part("Bumper end",parts,new Vector3(side*.78f,.89f,3.935f),new Vector3(.97f,.145f,.20f),alloy);
+        }
+        Transform Belt(float seat,int direction){
+            var top=new Vector3(seat+direction*.21f,2.04f,2.41f);
+            var low=new Vector3(seat-direction*.18f,1.56f,2.54f);
+            var belt=Part("Three point restraint",parts,(top+low)*.5f,new Vector3(.06f,(top-low).magnitude,.018f),trimMat);
+            belt.localRotation=Quaternion.FromToRotation(Vector3.up,(top-low).normalized);
+            return belt;
+        }
+        driverBelt=Belt(-.58f,-1);
+        riderBelt=Belt(.58f,1);
+        Transform Dial(float x,string name){
+            var pivot=new GameObject(name).transform;
+            pivot.SetParent(parts,false);pivot.localPosition=new Vector3(x,1.975f,3.07f);
+            Part("Instrument housing",pivot,Vector3.zero,new Vector3(.215f,.157f,.027f),trimMat);
+            for(int i=0;i<9;i++){
+                float a=Mathf.Lerp(-113,113,i/8f)*Mathf.Deg2Rad;
+                Part("Graduation",pivot,new Vector3(Mathf.Sin(a)*.084f,Mathf.Cos(a)*.064f,-.019f),new Vector3(.008f,.009f,.008f),ivory);
+            }
+            var needle=new GameObject("Pointer").transform;needle.SetParent(pivot,false);
+            Part("Needle",needle,new Vector3(0,.031f,-.028f),new Vector3(.007f,.062f,.007f),signal);
+            return needle;
+        }
+        speedNeedle=Dial(-.69f,"Speedometer");
+        fuelNeedle=Dial(-.46f,"Fuel");
         var slope=new GameObject("Glass plane").transform;
         slope.SetParent(parts,false);
         slope.localPosition=new Vector3(0,1.976f,3.509f);
@@ -334,7 +428,11 @@ public sealed class VehicleCondition : MonoBehaviour
     {
         int worst=0;
         for(int i=1;i<4;i++) if(tireHp[i]<tireHp[worst]) worst=i;
-        if(tireHp[worst]>=100) return false;
+        return PatchWheel(worst);
+    }
+    public bool PatchWheel(int worst)
+    {
+        if(worst<0 || worst>=4 || tireHp[worst]>=100) return false;
         burst[worst]=false;
         tireHp[worst]=100;
         motion.SetBurst(worst,false);
@@ -361,6 +459,31 @@ public sealed class VehicleCondition : MonoBehaviour
         Sparks(transform.position + Vector3.up * 1.6f + Random.insideUnitSphere, Vector3.up, 3);
     }
 
+    float sideLatchWear, rearLatchWear;
+    public void StrikePanel(Vector3 attacker, float force, bool lowAttack)
+    {
+        Vector3 at=transform.InverseTransformPoint(attacker);
+        float nearest=2.05f;
+        int wheel=-1;
+        for(int i=0;i<4;i++){
+            Vector3 hub=new Vector3(i%2==0?-1.03f:1.03f,.5f,i<2?2.55f:-2.45f);
+            float distance=Vector3.Distance(at,hub);
+            if(distance<nearest){wheel=i;nearest=distance;}
+        }
+        if(wheel>=0 && (lowAttack || nearest<1.35f)){
+            DamageTire(wheel,force*1.4f);
+        }else if(at.z<-2.85f && !rearRequest){
+            rearLatchWear+=force;
+            if(rearLatchWear>=30){rearRequest=true;rearLatchWear=0;game.Notice("后门锁扣被撞开");}
+        }else if(at.x>.55f && Mathf.Abs(at.z+.17f)<1.45f && !sideRequest){
+            sideLatchWear+=force;
+            if(sideLatchWear>=25){sideRequest=true;sideLatchWear=0;game.Notice("货厢侧门被撞开");}
+        }
+        Vector3 contact=transform.TransformPoint(new Vector3(Mathf.Clamp(at.x,-1.3f,1.3f),
+            Mathf.Clamp(at.y+.6f,.5f,2.8f),Mathf.Clamp(at.z,-3.88f,3.85f)));
+        Sparks(contact,Vector3.up,3);
+    }
+
     public void Impact(Vector3 worldPoint, Vector3 worldNormal, float speed)
     {
         if (speed < 2.4f) return;
@@ -371,6 +494,13 @@ public sealed class VehicleCondition : MonoBehaviour
         bool front = local.z > 1.3f && Mathf.Abs(local.x) < 1.5f;
         float engineLoss = front ? Mathf.Min(34f, sev * 1.15f) : local.z < -1.6f ? Mathf.Min(14f, sev * .28f) : 0f;
         engineHp = Mathf.Max(0, engineHp - engineLoss);
+        if(front && sev>3){
+            int end=local.x<0?0:1;
+            var bumper=bumperEnds[end];var pos=bumper.localPosition;
+            pos.z=Mathf.Max(3.70f,pos.z-sev*.008f);
+            bumper.localPosition=pos;
+            bumper.localRotation=Quaternion.Euler(0,(end==0?-1:1)*(3.935f-pos.z)*55f,0);
+        }
         bool tireLost = false;
         for (int i = 0; i < 4; i++)
         {
@@ -448,6 +578,14 @@ public sealed class VehicleCondition : MonoBehaviour
         float sweep=Mathf.Lerp(-85f,11f,.5f-.5f*Mathf.Cos(wiperPhase));
         wiperL.localRotation=wiperR.localRotation=Quaternion.Euler(0,0,sweep);
 
+        if(game.driving)HoodOpen=false;
+        hatchAngle=Mathf.MoveTowards(hatchAngle,HoodOpen?-95:0,dt*155);
+        serviceHinge.localRotation=Quaternion.Euler(hatchAngle,0,0);
+        driverBelt.gameObject.SetActive(game.driving);
+        riderBelt.gameObject.SetActive(game.passenger=="aboard" || game.GetComponent<Journey>().RescuedAboard);
+        speedNeedle.localRotation=Quaternion.Euler(0,0,Mathf.Lerp(113,-113,Mathf.Abs(sim.Speed)*3.6f/110f));
+        fuelNeedle.localRotation=Quaternion.Euler(0,0,Mathf.Lerp(113,-113,game.fuel/game.Capacity));
+        UpdateSignals(dt);
         // Brake and reverse lamps.
         int v = 0;
         if (game.driving)
@@ -539,6 +677,8 @@ public sealed class VehicleCondition : MonoBehaviour
 
     void OnDestroy()
     {
+        foreach(var m in lenses) if(m) Destroy(m);
+        foreach(var m in blinkers) if(m) Destroy(m);
         if (paintMat) Destroy(paintMat);
         if (trimMat) Destroy(trimMat);
         if (glassMat) Destroy(glassMat);

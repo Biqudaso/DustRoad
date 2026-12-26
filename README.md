@@ -6,6 +6,14 @@ Dust Road 是一款用 Unity 和 Blender 制作的 3D 开放世界公路生存�
 
 ![西镇与货车实机画面](Docs/RoadSurface.jpg)
 
+## 玩家 · 下载 Windows 试玩版
+
+[下载 DustRoad-Windows.zip](https://github.com/Biqudaso/DustRoad/releases/latest/download/DustRoad-Windows.zip)（Windows 64 位）。右键压缩包，选择 **全部解压**，打开解压后的文件夹，双击 **DustRoad.exe**。请将同目录的数据文件夹和 DLL 一起保留。
+
+## 开发者 · 获取源码
+
+[下载工程源码 ZIP](https://github.com/Biqudaso/DustRoad/archive/refs/heads/main.zip)，或使用 Git 克隆仓库。用 Unity Hub 添加解压后的工程目录，详细步骤见下方开发者运行说明。
+
 ## 第一趟旅程
 
 1. 从西镇沿公路向东开，留意北侧的 **HOTEL / 02**。停车后跟着黄色箭头上二楼，按 **F** 搜查药柜。听到脚步声时，先看清楼梯口。
@@ -22,7 +30,7 @@ Dust Road 是一款用 Unity 和 Blender 制作的 3D 开放世界公路生存�
 
 ![驾驶视角与乘客](Docs/Riding.png)
 
-## 在 Unity 中运行
+## 开发者运行说明
 
 仓库提供工程源码和美术资源。请使用 **Unity 6000.7.1f1**，当前构建目标为 Windows x64。
 

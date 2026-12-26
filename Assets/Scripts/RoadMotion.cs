@@ -6,7 +6,13 @@ using UnityEngine;
 public sealed class RoadMotion : MonoBehaviour
 {
     public bool infected;
+    float reachStart=-10f;
+    Vector3 reachPoint;
+    public float ReachWeight => Mathf.Sin(Mathf.PI*Mathf.Clamp01((Time.time-reachStart)/.48f));
+    public Vector3 ReachPoint=>reachPoint;
+    public void Reach(Vector3 point){reachPoint=point;reachStart=Time.time;}
     public bool passengerSeat;
+    public float passengerAlarm;
     public float Stride=>phase*2*Mathf.PI;
     public float Gait=>airborne||vaultPose>.01f?0:weight*Mathf.Lerp(.28f,1f,run);
     public RoadTrade trade;
@@ -274,6 +280,12 @@ public sealed class RoadMotion : MonoBehaviour
             wristAngle = Mathf.Lerp(wristAngle, -38, vaultPose);
         }
         float turn=cutting && index==1?32*stroke.wind-45*stroke.follow:0;
+        if(index==1 && ReachWeight>.001f){
+            Vector3 point=transform.InverseTransformPoint(reachPoint);
+            var goal=new Vector3(Mathf.Clamp(point.x,-.18f,.63f),Mathf.Clamp(point.y,.58f,1.64f),Mathf.Clamp(point.z,.25f,.83f));
+            target=Vector3.Lerp(target,goal,ReachWeight);
+            wristAngle=Mathf.Lerp(wristAngle,-59f,ReachWeight);
+        }
         Pose(arms[index],target,new Vector3(side*.52f,-.68f,-1),Quaternion.Euler(wristAngle,-9*side+turn,turn*.51f));
     }
 
@@ -284,12 +296,12 @@ public sealed class RoadMotion : MonoBehaviour
         pelvis.localPosition = pelvisRest;
         if(passengerSeat){
             float seatedBreath=Mathf.Sin(Time.time*1.9f+clockOffset);
-            spine.Rotate(transform.right,6+seatedBreath,Space.World);
-            head.Rotate(transform.up,Mathf.Sin(Time.time*.71f+clockOffset)*10,Space.World);
+            spine.Rotate(transform.right,6+seatedBreath+passengerAlarm*17,Space.World);
+            head.Rotate(transform.up,Mathf.SmoothStep(-18f,30f,.5f+.5f*Mathf.Sin(Time.time*.47f+clockOffset))*(1f-passengerAlarm),Space.World);
             for(int i=0;i<2;i++){
                 float side=i==0?-1:1;
                 Pose(legs[i],new Vector3(side*.154f,.39f,.48f),new Vector3(side*.14f,1,.65f),Quaternion.Euler(-10,0,0));
-                Pose(arms[i],new Vector3(side*.147f,.94f,.32f),new Vector3(side*.58f,-1,-.15f),Quaternion.Euler(-55,0,0));
+                Pose(arms[i],new Vector3(side*.147f,.94f+passengerAlarm*.43f,.32f+passengerAlarm*.09f),new Vector3(side*.58f,-1,-.15f),Quaternion.Euler(-55,0,0));
             }
             previous=transform.position;
             return;

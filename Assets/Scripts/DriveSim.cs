@@ -21,6 +21,7 @@ public class DriveSim : MonoBehaviour
     public bool Sprinting { get; private set; }
     public bool Crouching => game && game.crouching && !game.driving && !game.inside;
     public bool Limp => game && game.hp > 0 && game.hp < 38f;
+    public float VaultProgress=>vaultDur>0?Mathf.Clamp01(1f-vaultT/vaultDur):0f;
     public bool Vaulting => vaultT > 0;
     public float LastAttackTime => combat?.LastAttackTime ?? -10;
     public bool CanDrop(Vector3 center) => collision.CanDrop(center);
@@ -158,7 +159,11 @@ public class DriveSim : MonoBehaviour
             Vector3 landing = Relief.Ground(new Vector3(over.x, 0, over.z));
             if (Relief.Water(landing) || Mathf.Abs(landing.y - origin.y) > .8f) continue;
             if (!collision.CanStand(landing)) continue;
-            if (!collision.ClearPath(hit.point + Vector3.up * (h + .35f), landing + Vector3.up * .6f)) continue;
+            // Sweep the upper clearance at ledge height. Road-level visibility rays intersect the ledge itself.
+            Vector3 crest=new Vector3(hit.point.x,top+.48f,hit.point.z);
+            Vector3 far=new Vector3(landing.x,top+.48f,landing.z);
+            if(Physics.CheckCapsule(crest,far,.22f,1<<8,QueryTriggerInteraction.Ignore) ||
+                Physics.CheckCapsule(far,landing+Vector3.up*.48f,.22f,1<<8,QueryTriggerInteraction.Ignore))continue;
             float span = Vector3.Distance(new Vector3(origin.x, 0, origin.z), new Vector3(landing.x, 0, landing.z));
             vaultFrom = origin;
             vaultTo = landing;

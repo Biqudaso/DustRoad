@@ -64,6 +64,7 @@ public sealed class Aberration:MonoBehaviour
         maw=a.breed==Combat.Breed.Maw;
         model=Instantiate(Resources.Load<GameObject>(a.breed.ToString()),transform,false).transform;
         model.localPosition=Vector3.zero;
+        if(beast){var crown=Instantiate(Resources.Load<GameObject>("KeratinCrown"),model,false);crown.transform.localPosition=new Vector3(0,1.47f,.55f);}
         var renderers=model.GetComponentsInChildren<Renderer>();
         var shader=Resources.Load<Shader>("Tissue");
         var map=Resources.Load<Texture2D>("Mottled");
